@@ -153,6 +153,14 @@ pub struct BuildResult {
     pub cpu_user: Option<Microseconds>,
     /// System CPU time the build took.
     pub cpu_system: Option<Microseconds>,
+    /// Peak memory usage of the build in bytes.
+    pub memory_peak: Option<u64>,
+    /// Bytes the build read from block devices.
+    pub io_read_bytes: Option<u64>,
+    /// Bytes the build wrote to block devices.
+    pub io_write_bytes: Option<u64>,
+    /// How many processes of the build the kernel killed for running out of memory.
+    pub oom_kills: Option<u64>,
 }
 
 impl BuildResult {
@@ -232,7 +240,11 @@ impl Serialize for BuildResult {
         let len = self.inner.serialized_field_count()
             + 3
             + usize::from(self.cpu_user.is_some())
-            + usize::from(self.cpu_system.is_some());
+            + usize::from(self.cpu_system.is_some())
+            + usize::from(self.memory_peak.is_some())
+            + usize::from(self.io_read_bytes.is_some())
+            + usize::from(self.io_write_bytes.is_some())
+            + usize::from(self.oom_kills.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.inner.serialize_entries(&mut map)?;
         map.serialize_entry("timesBuilt", &self.times_built)?;
@@ -243,6 +255,18 @@ impl Serialize for BuildResult {
         }
         if let Some(cpu_system) = &self.cpu_system {
             map.serialize_entry("cpuSystem", cpu_system)?;
+        }
+        if let Some(memory_peak) = &self.memory_peak {
+            map.serialize_entry("memoryPeak", memory_peak)?;
+        }
+        if let Some(io_read_bytes) = &self.io_read_bytes {
+            map.serialize_entry("ioReadBytes", io_read_bytes)?;
+        }
+        if let Some(io_write_bytes) = &self.io_write_bytes {
+            map.serialize_entry("ioWriteBytes", io_write_bytes)?;
+        }
+        if let Some(oom_kills) = &self.oom_kills {
+            map.serialize_entry("oomKills", oom_kills)?;
         }
         map.end()
     }
@@ -393,6 +417,14 @@ struct BuildResultDe {
     cpu_user: Option<Microseconds>,
     #[serde(default)]
     cpu_system: Option<Microseconds>,
+    #[serde(default)]
+    memory_peak: Option<u64>,
+    #[serde(default)]
+    io_read_bytes: Option<u64>,
+    #[serde(default)]
+    io_write_bytes: Option<u64>,
+    #[serde(default)]
+    oom_kills: Option<u64>,
 }
 
 impl<'de> Deserialize<'de> for BuildResult {
@@ -415,6 +447,10 @@ impl<'de> Deserialize<'de> for BuildResult {
             stop_time: raw.stop_time,
             cpu_user: raw.cpu_user,
             cpu_system: raw.cpu_system,
+            memory_peak: raw.memory_peak,
+            io_read_bytes: raw.io_read_bytes,
+            io_write_bytes: raw.io_write_bytes,
+            oom_kills: raw.oom_kills,
         })
     }
 }
@@ -497,24 +533,36 @@ mod arbitrary {
                     })
                 },
             );
-            (
-                prop_oneof![success, failure],
+            let timing = (
                 any::<u32>(),
                 any::<i64>(),
                 any::<i64>(),
                 any::<Option<Microseconds>>(),
                 any::<Option<Microseconds>>(),
-            )
+            );
+            let resource_usage = (
+                any::<Option<u64>>(),
+                any::<Option<u64>>(),
+                any::<Option<u64>>(),
+                any::<Option<u64>>(),
+            );
+            (prop_oneof![success, failure], timing, resource_usage)
                 .prop_map(
-                    |(inner, times_built, start_time, stop_time, cpu_user, cpu_system)| {
-                        BuildResult {
-                            inner,
-                            times_built,
-                            start_time,
-                            stop_time,
-                            cpu_user,
-                            cpu_system,
-                        }
+                    |(
+                        inner,
+                        (times_built, start_time, stop_time, cpu_user, cpu_system),
+                        (memory_peak, io_read_bytes, io_write_bytes, oom_kills),
+                    )| BuildResult {
+                        inner,
+                        times_built,
+                        start_time,
+                        stop_time,
+                        cpu_user,
+                        cpu_system,
+                        memory_peak,
+                        io_read_bytes,
+                        io_write_bytes,
+                        oom_kills,
                     },
                 )
                 .boxed()
