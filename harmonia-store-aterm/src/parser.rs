@@ -78,10 +78,7 @@ impl<'a> Parser<'a> {
         // the ATerm format stores structured attrs as a JSON string in __json,
         // but the Derivation type represents them as a separate field).
         let structured_attrs = env.remove(b"__json".as_slice()).and_then(|json_bytes| {
-            let json_str = std::str::from_utf8(&json_bytes).ok()?;
-            let attrs: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(json_str).ok()?;
-            Some(StructuredAttrs { attrs })
+            StructuredAttrs::from_json_text_keeping_original_text(json_bytes).ok()
         });
 
         Ok(Derivation {

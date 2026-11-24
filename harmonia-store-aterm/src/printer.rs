@@ -358,7 +358,7 @@ fn write_env<S: AtermSink, O>(
     // `__json` env var. Merge it into the sorted env output.
     let json_value = structured_attrs
         .as_ref()
-        .map(|sa| serde_json::to_vec(&sa.attrs).unwrap());
+        .map(StructuredAttrs::structured_attributes_json_text);
 
     out.push(b'[');
     let mut first = true;
@@ -375,7 +375,7 @@ fn write_env<S: AtermSink, O>(
             }
             first = false;
             out.extend_from_slice(b"(\"__json\",");
-            write_escaped(out, json_value.as_deref().unwrap());
+            write_escaped(out, json_value.unwrap());
             out.push(b')');
             json_emitted = true;
         }
@@ -414,7 +414,7 @@ fn write_env<S: AtermSink, O>(
             out.push(b',');
         }
         out.extend_from_slice(b"(\"__json\",");
-        write_escaped(out, json_value.as_deref().unwrap());
+        write_escaped(out, json_value.unwrap());
         out.push(b')');
     }
 
