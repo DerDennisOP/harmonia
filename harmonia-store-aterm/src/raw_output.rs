@@ -9,7 +9,6 @@ use harmonia_store_path::{
     ParseStorePathError, StoreDir, StorePath, StorePathHash, StorePathName, StorePathNameError,
 };
 use harmonia_utils_base_encoding::{Base, base32};
-use harmonia_utils_hash::Algorithm;
 use harmonia_utils_hash::fmt::{NonSRI, ParseHashError, ParseHashErrorKind};
 
 /// Error from decoding raw output fields into a typed output.
@@ -126,19 +125,7 @@ fn store_path_bytes(store_dir: &StoreDir, path: &StorePath) -> Vec<u8> {
 }
 
 const fn cama_as_bytes(cama: ContentAddressMethodAlgorithm) -> &'static [u8] {
-    match cama {
-        ContentAddressMethodAlgorithm::Text => b"text:sha256",
-        ContentAddressMethodAlgorithm::Flat(Algorithm::MD5) => b"md5",
-        ContentAddressMethodAlgorithm::Flat(Algorithm::SHA1) => b"sha1",
-        ContentAddressMethodAlgorithm::Flat(Algorithm::SHA256) => b"sha256",
-        ContentAddressMethodAlgorithm::Flat(Algorithm::SHA512) => b"sha512",
-        ContentAddressMethodAlgorithm::Flat(Algorithm::BLAKE3) => b"blake3",
-        ContentAddressMethodAlgorithm::NixArchive(Algorithm::MD5) => b"r:md5",
-        ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA1) => b"r:sha1",
-        ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA256) => b"r:sha256",
-        ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA512) => b"r:sha512",
-        ContentAddressMethodAlgorithm::NixArchive(Algorithm::BLAKE3) => b"r:blake3",
-    }
+    cama.as_str().as_bytes()
 }
 
 impl AtermOutput for DerivationOutput {
@@ -270,6 +257,7 @@ impl AtermOutput for DerivationOutput {
 mod tests {
     use super::*;
     use harmonia_store_derivation::derivation::derivation_output_arbitrary::arb_output_name_for_drv;
+    use harmonia_utils_hash::Algorithm;
     use proptest::prelude::*;
 
     fn arb_output_with_names()
@@ -295,6 +283,8 @@ mod tests {
             ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA256),
             ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA512),
             ContentAddressMethodAlgorithm::NixArchive(Algorithm::BLAKE3),
+            ContentAddressMethodAlgorithm::Git(Algorithm::SHA1),
+            ContentAddressMethodAlgorithm::Git(Algorithm::SHA512),
         ];
         for cama in all {
             assert_eq!(cama_as_bytes(cama), cama.to_string().as_bytes());
