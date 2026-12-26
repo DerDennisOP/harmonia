@@ -454,8 +454,47 @@ mod unittests {
     #[case("sha256")]
     #[case("git:sha1")]
     #[case("text:sha1")]
+    #[case("fixed:sha3")]
+    #[case("fixed:r:sha3")]
+    #[case("fixed:git:sha3")]
     fn method_algorithm_parse_with_algo_rejects(#[case] value: &str) {
         ContentAddressMethodAlgorithm::parse_with_algo(value).unwrap_err();
+    }
+
+    #[rstest]
+    #[case("sha3")]
+    #[case("r:sha3")]
+    #[case("git:sha3")]
+    fn method_algorithm_parse_with_unknown_algo_rejects(#[case] value: &str) {
+        value.parse::<ContentAddressMethodAlgorithm>().unwrap_err();
+    }
+
+    #[rstest]
+    #[case::text(
+        ContentAddressMethodAlgorithm::Text,
+        r#"{"method":"text","hashAlgo":"sha256"}"#
+    )]
+    #[case::flat(
+        ContentAddressMethodAlgorithm::Flat(Algorithm::SHA512),
+        r#"{"method":"flat","hashAlgo":"sha512"}"#
+    )]
+    #[case::nar(
+        ContentAddressMethodAlgorithm::NixArchive(Algorithm::SHA256),
+        r#"{"method":"nar","hashAlgo":"sha256"}"#
+    )]
+    #[case::git(
+        ContentAddressMethodAlgorithm::Git(Algorithm::SHA1),
+        r#"{"method":"git","hashAlgo":"sha1"}"#
+    )]
+    fn method_algorithm_json_roundtrip(
+        #[case] cama: ContentAddressMethodAlgorithm,
+        #[case] json: &str,
+    ) {
+        assert_eq!(serde_json::to_string(&cama).unwrap(), json);
+        assert_eq!(
+            serde_json::from_str::<ContentAddressMethodAlgorithm>(json).unwrap(),
+            cama
+        );
     }
 
     #[rstest]
@@ -465,6 +504,8 @@ mod unittests {
     #[case("fixed:sha256:1b8m03r63zqhnjf7l5wnldhh7c134ap5vpj0850ymkq1iyzicy5")]
     #[should_panic = "content address fixed:r hash 'sha256:1b8m03r63zqhnjf7l5wnldhh7c134ap5vpj0850ymkq1iyzicy5' has wrong length for hash type 'sha256'"]
     #[case("fixed:r:sha256:1b8m03r63zqhnjf7l5wnldhh7c134ap5vpj0850ymkq1iyzicy5")]
+    #[should_panic = "content address fixed:git hash 'sha1:kpcd173cq987hw957sx6m0868wv3x6d' has wrong length for hash type 'sha1'"]
+    #[case("fixed:git:sha1:kpcd173cq987hw957sx6m0868wv3x6d")]
     #[should_panic = "'test:sha256:1b8m03r63zqhnjf7l5wnldhh7c134ap5vpj0850ymkq1iyzicy5' is not a content address because it is not in the form '<fixed | text>:<rest>'"]
     #[case("test:sha256:1b8m03r63zqhnjf7l5wnldhh7c134ap5vpj0850ymkq1iyzicy5")]
     #[should_panic = "'test-12345' is not a content address because it is not in the form '<fixed | text>:<rest>'"]

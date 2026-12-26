@@ -330,7 +330,9 @@ mod unittests {
 
     use super::DerivationOutput;
     use crate::derived_path::OutputName;
+    use harmonia_store_content_address::ContentAddressMethodAlgorithm;
     use harmonia_store_path::{StorePath, StorePathName, StorePathNameError};
+    use harmonia_utils_hash::Algorithm;
 
     #[rstest]
     #[case::deffered(DerivationOutput::Deferred, "a", "a", Ok(None))]
@@ -346,5 +348,26 @@ mod unittests {
     ) {
         let store_dir = Default::default();
         assert_eq!(path, output.path(&store_dir, &drv_name, &output_name))
+    }
+
+    #[rstest]
+    #[case::fixed(
+        DerivationOutput::CAFixed("fixed:git:sha1:e69de29bb2d1d6434b8b29ae775ad8c2e48c5391".parse().unwrap()),
+        r#"{"hash":"sha1-5p3im7LR1kNLiymud1rYwuSMU5E=","method":"git"}"#
+    )]
+    #[case::floating(
+        DerivationOutput::CAFloating(ContentAddressMethodAlgorithm::Git(Algorithm::SHA1)),
+        r#"{"method":"git","hashAlgo":"sha1"}"#
+    )]
+    #[case::impure(
+        DerivationOutput::Impure(ContentAddressMethodAlgorithm::Git(Algorithm::SHA256)),
+        r#"{"method":"git","hashAlgo":"sha256","impure":true}"#
+    )]
+    fn git_content_address_json_roundtrip(#[case] output: DerivationOutput, #[case] json: &str) {
+        assert_eq!(serde_json::to_string(&output).unwrap(), json);
+        assert_eq!(
+            serde_json::from_str::<DerivationOutput>(json).unwrap(),
+            output
+        );
     }
 }
