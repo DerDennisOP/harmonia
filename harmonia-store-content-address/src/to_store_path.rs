@@ -13,7 +13,7 @@
 //! fixed_output_path = source_path | fixed_path
 //! fixed_out_hash = digest(fixed_out_hash_input)
 //! fixed_out_hash_input = 'fixed:out:', ingestion_method, fixed_output_hash, ':'
-//! ingestion_method = '' | 'r:'
+//! ingestion_method = '' | 'r:' | 'git:'
 //! fixed_output_hash = algorithm, ':', base16
 //! ```
 //!
@@ -59,6 +59,9 @@ pub enum PathType {
     FlatOutput {
         hash: harmonia_utils_hash::Hash,
     },
+    GitOutput {
+        hash: harmonia_utils_hash::Hash,
+    },
 }
 
 impl From<ContentAddress> for PathType {
@@ -75,6 +78,7 @@ impl From<ContentAddress> for PathType {
             },
             ContentAddress::NixArchive(hash) => PathType::Output { hash },
             ContentAddress::Flat(hash) => PathType::FlatOutput { hash },
+            ContentAddress::Git(hash) => PathType::GitOutput { hash },
         }
     }
 }
@@ -112,6 +116,11 @@ impl StoreDirDisplay for PathType {
             }
             PathType::FlatOutput { hash } => {
                 let digest_input = format!("fixed:out:{hash:x}:");
+                let digest = harmonia_utils_hash::Sha256::digest(digest_input);
+                write!(f, "output:out:sha256:{digest:x}")
+            }
+            PathType::GitOutput { hash } => {
+                let digest_input = format!("fixed:out:git:{hash:x}:");
                 let digest = harmonia_utils_hash::Sha256::digest(digest_input);
                 write!(f, "output:out:sha256:{digest:x}")
             }

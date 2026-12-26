@@ -25,6 +25,8 @@ pub enum ContentAddressMethod {
     #[display("fixed:r")]
     #[serde(rename = "nar")]
     NixArchive,
+    #[display("fixed:git")]
+    Git,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Display)]
@@ -36,6 +38,8 @@ pub enum ContentAddressMethodAlgorithm {
     Flat(Algorithm),
     #[display("r:{_0}")]
     NixArchive(Algorithm),
+    #[display("git:{_0}")]
+    Git(Algorithm),
 }
 
 /// Raw representation for JSON serialization/deserialization
@@ -71,6 +75,7 @@ impl<'de> Deserialize<'de> for ContentAddressMethodAlgorithm {
             ContentAddressMethod::NixArchive => {
                 ContentAddressMethodAlgorithm::NixArchive(raw.hash_algo)
             }
+            ContentAddressMethod::Git => ContentAddressMethodAlgorithm::Git(raw.hash_algo),
         })
     }
 }
@@ -81,6 +86,7 @@ impl ContentAddressMethodAlgorithm {
             ContentAddressMethodAlgorithm::Text => Algorithm::SHA256,
             ContentAddressMethodAlgorithm::Flat(algorithm) => *algorithm,
             ContentAddressMethodAlgorithm::NixArchive(algorithm) => *algorithm,
+            ContentAddressMethodAlgorithm::Git(algorithm) => *algorithm,
         }
     }
 
@@ -89,6 +95,7 @@ impl ContentAddressMethodAlgorithm {
             ContentAddressMethodAlgorithm::Text => ContentAddressMethod::Text,
             ContentAddressMethodAlgorithm::Flat(_) => ContentAddressMethod::Flat,
             ContentAddressMethodAlgorithm::NixArchive(_) => ContentAddressMethod::NixArchive,
+            ContentAddressMethodAlgorithm::Git(_) => ContentAddressMethod::Git,
         }
     }
 
@@ -104,6 +111,8 @@ impl ContentAddressMethodAlgorithm {
         } else if let Some(rest) = s.strip_prefix("fixed:") {
             if let Some(algo) = rest.strip_prefix("r:") {
                 Ok(Self::NixArchive(algo.parse()?))
+            } else if let Some(algo) = rest.strip_prefix("git:") {
+                Ok(Self::Git(algo.parse()?))
             } else {
                 Ok(Self::Flat(rest.parse()?))
             }
@@ -121,6 +130,8 @@ impl FromStr for ContentAddressMethodAlgorithm {
             Ok(Self::Text)
         } else if let Some(algo) = s.strip_prefix("r:") {
             Ok(Self::NixArchive(algo.parse()?))
+        } else if let Some(algo) = s.strip_prefix("git:") {
+            Ok(Self::Git(algo.parse()?))
         } else {
             Ok(Self::Flat(s.parse()?))
         }
@@ -136,6 +147,8 @@ pub enum ContentAddress {
     Flat(Hash),
     #[display("fixed:r:{}", _0.as_base32())]
     NixArchive(Hash),
+    #[display("fixed:git:{}", _0.as_base32())]
+    Git(Hash),
 }
 
 impl ContentAddress {
@@ -147,6 +160,7 @@ impl ContentAddress {
             ContentAddressMethod::Text => ContentAddress::Text(hash.try_into()?),
             ContentAddressMethod::Flat => ContentAddress::Flat(hash),
             ContentAddressMethod::NixArchive => ContentAddress::NixArchive(hash),
+            ContentAddressMethod::Git => ContentAddress::Git(hash),
         })
     }
     pub fn algorithm(&self) -> Algorithm {
@@ -163,6 +177,7 @@ impl ContentAddress {
             ContentAddress::NixArchive(hash) => {
                 ContentAddressMethodAlgorithm::NixArchive(hash.algorithm())
             }
+            ContentAddress::Git(hash) => ContentAddressMethodAlgorithm::Git(hash.algorithm()),
         }
     }
 
@@ -171,6 +186,7 @@ impl ContentAddress {
             ContentAddress::Text(sha256) => BorrowedHash::SHA256(sha256),
             ContentAddress::Flat(hash) => hash.borrow(),
             ContentAddress::NixArchive(hash) => hash.borrow(),
+            ContentAddress::Git(hash) => hash.borrow(),
         }
     }
 }
@@ -229,6 +245,14 @@ impl FromStr for ContentAddress {
                 })?
                 .into_hash();
             Ok(Self::NixArchive(hash))
+        } else if let Some(hash_s) = s.strip_prefix("fixed:git:") {
+            let hash = hash_s
+                .parse::<NonSRI<Hash>>()
+                .map_err(|err| {
+                    ParseContentAddressError::InvalidHash(ContentAddressMethod::Git, err)
+                })?
+                .into_hash();
+            Ok(Self::Git(hash))
         } else if let Some(hash_s) = s.strip_prefix("fixed:") {
             let hash = hash_s
                 .parse::<NonSRI<Hash>>()
@@ -280,6 +304,11 @@ mod unittests {
         ContentAddressMethod::NixArchive,
         Algorithm::SHA256
     )]
+    #[case::git(
+        "fixed:git:sha1:kpcd173cq987hw957sx6m0868wv3x6d9",
+        ContentAddressMethod::Git,
+        Algorithm::SHA1
+    )]
     fn content_address_parse(
         #[case] v: &str,
         #[case] method: ContentAddressMethod,
@@ -305,6 +334,16 @@ mod unittests {
         "fixed:r:sha256",
         "r:sha256"
     )]
+    #[case::git_sha1(
+        ContentAddressMethodAlgorithm::Git(Algorithm::SHA1),
+        "fixed:git:sha1",
+        "git:sha1"
+    )]
+    #[case::git_sha256(
+        ContentAddressMethodAlgorithm::Git(Algorithm::SHA256),
+        "fixed:git:sha256",
+        "git:sha256"
+    )]
     fn method_algorithm_render_parse(
         #[case] cama: ContentAddressMethodAlgorithm,
         #[case] with_algo: &str,
@@ -327,6 +366,7 @@ mod unittests {
     #[rstest]
     #[case("r:sha256")]
     #[case("sha256")]
+    #[case("git:sha1")]
     #[case("text:sha1")]
     fn method_algorithm_parse_with_algo_rejects(#[case] value: &str) {
         ContentAddressMethodAlgorithm::parse_with_algo(value).unwrap_err();
