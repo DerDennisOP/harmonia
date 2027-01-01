@@ -88,6 +88,7 @@ pub struct Builder {
     min_version: ProtocolVersion,
     max_version: ProtocolVersion,
     nix_version: Option<String>,
+    announced_features: FeatureSet,
 }
 
 impl Builder {
@@ -97,6 +98,11 @@ impl Builder {
 
     pub fn set_store_dir(mut self, store_dir: harmonia_store_path::StoreDir) -> Self {
         self.store_dir = store_dir;
+        self
+    }
+
+    pub fn set_announced_features(mut self, features: FeatureSet) -> Self {
+        self.announced_features = features;
         self
     }
 
@@ -143,6 +149,7 @@ impl Builder {
             store_trust: self.store_trust,
             reader,
             writer,
+            announced_features: self.announced_features.clone(),
         };
         let nix_version = self.nix_version.as_deref().unwrap_or(NIX_VERSION);
         conn.handshake(self.min_version, self.max_version, nix_version)
@@ -169,6 +176,7 @@ impl Default for Builder {
             min_version: ProtocolVersion::min(),
             max_version: ProtocolVersion::max(),
             nix_version: None,
+            announced_features: FeatureSet::new(),
         }
     }
 }
@@ -548,6 +556,15 @@ where
         ret
     }
 
+    fn prepare_sandbox<'a>(
+        &'a mut self,
+        drv_path: Option<&'a StorePath>,
+    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + 'a {
+        let ret = Box::pin(self.0.prepare_sandbox(drv_path));
+        trace!("PrepareSandbox Size {}", size_of_val(ret.deref()));
+        ret
+    }
+
     fn add_perm_root<'a>(
         &'a mut self,
         path: &'a StorePath,
@@ -601,6 +618,7 @@ pub struct DaemonConnection<R, W> {
     store_trust: Option<TrustLevel>,
     reader: NixReader<BytesReader<R>>,
     writer: NixWriter<W>,
+    announced_features: FeatureSet,
 }
 
 impl<R, W> DaemonConnection<R, W>
@@ -654,7 +672,8 @@ where
         if version.minor() >= 38 {
             let client_features: FeatureSet =
                 self.reader.read_value().await.with_field("features")?;
-            let local = supported_features();
+            let mut local = supported_features();
+            local.extend(self.announced_features.iter().cloned());
             self.writer
                 .write_value(&local)
                 .await
@@ -1101,6 +1120,11 @@ where
                 let logs = store.submit_output(&req.path, &req.output);
                 self.process_logs(logs).await?;
                 self.writer.write_value(&IgnoredOne).await?;
+            }
+            PrepareSandbox(req) => {
+                let logs = store.prepare_sandbox(req.drv_path.as_ref());
+                let value = self.process_logs(logs).await?;
+                self.writer.write_value(&value).await?;
             }
             AddToStoreScanning(req) => {
                 // Unlike upstream, drain the dump even on rejection so the

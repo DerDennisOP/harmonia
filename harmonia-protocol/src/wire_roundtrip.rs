@@ -92,6 +92,32 @@ fn single_derived_path_rejects_invalid_tag() {
     });
 }
 
+#[test]
+fn roundtrip_prepare_sandbox_request() {
+    use crate::daemon_wire::types2::{PrepareSandboxRequest, Request};
+    use harmonia_store_path::StorePath;
+
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+
+    let path = StorePath::from_bytes(b"00000000000000000000000000000000-x.drv").unwrap();
+    for (drv_path, bytes) in [(Some(path), 16 + 56), (None, 16)] {
+        let req = Request::PrepareSandbox(PrepareSandboxRequest { drv_path });
+        rt.block_on(async {
+            let mut buf = Vec::new();
+            let mut w = NixWriter::builder().build(&mut buf);
+            w.write_value(&req).await.expect("write");
+            w.flush().await.expect("flush");
+            assert_eq!(buf[..8], 1002u64.to_le_bytes());
+            assert_eq!(buf.len(), bytes);
+
+            let mut r = NixReader::builder().build_buffered(Cursor::new(buf));
+            assert_eq!(r.read_value::<Request>().await.expect("read"), req);
+        });
+    }
+}
+
 /// Pins opcode 1000 and the tagged `SingleDerivedPath` encoding.
 #[test]
 fn roundtrip_submit_output_request() {

@@ -1,4 +1,5 @@
 mod add_to_store_scanning;
+mod prepare_sandbox;
 mod sqlite_nix_store;
 mod submit_output;
 

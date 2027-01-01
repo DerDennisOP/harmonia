@@ -598,6 +598,19 @@ pub trait DaemonStore: Send {
         ready(Err(DaemonError::unimplemented(Operation::SubmitOutput))).empty_logs()
     }
 
+    /// Ask the daemon to set up the build sandbox for `drv_path` ahead of a
+    /// build on this connection. `None` removes the prepared sandbox. Return
+    /// whether a prepared sandbox is ready for a build.
+    ///
+    /// The daemon can hold one prepared sandbox per connection. Calls to
+    /// [`set_options`](Self::set_options) delete that sandbox.
+    fn prepare_sandbox<'a>(
+        &'a mut self,
+        drv_path: Option<&'a StorePath>,
+    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + 'a {
+        ready(Err(DaemonError::unimplemented(Operation::PrepareSandbox))).empty_logs()
+    }
+
     fn add_build_log<'s, 'r, 'p, R>(
         &'s mut self,
         path: &'p StorePath,
@@ -887,6 +900,13 @@ where
         output: &'a OutputName,
     ) -> impl ResultLog<Output = DaemonResult<()>> + Send + 'a {
         (**self).submit_output(path, output)
+    }
+
+    fn prepare_sandbox<'a>(
+        &'a mut self,
+        drv_path: Option<&'a StorePath>,
+    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + 'a {
+        (**self).prepare_sandbox(drv_path)
     }
 
     fn add_build_log<'s, 'r, 'p, R>(

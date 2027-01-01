@@ -57,6 +57,7 @@ pub enum Operation {
     AddPermRoot = 47,
     SubmitOutput = 1000,
     AddToStoreScanning = 1001,
+    PrepareSandbox = 1002,
 }
 
 impl Operation {

@@ -149,6 +149,7 @@ pub enum Request {
     BuildPathsWithResults(BuildPathsRequest),
     AddPermRoot(AddPermRootRequest),
     SubmitOutput(SubmitOutputRequest),
+    PrepareSandbox(PrepareSandboxRequest),
     AddToStoreScanning(AddToStoreScanningRequest),
 }
 
@@ -186,6 +187,7 @@ impl Request {
             Request::BuildPathsWithResults(_) => Operation::BuildPathsWithResults,
             Request::AddPermRoot(_) => Operation::AddPermRoot,
             Request::SubmitOutput(_) => Operation::SubmitOutput,
+            Request::PrepareSandbox(_) => Operation::PrepareSandbox,
             Request::AddToStoreScanning(_) => Operation::AddToStoreScanning,
         }
     }
@@ -282,6 +284,9 @@ impl Request {
             Request::AddPermRoot(req) => {
                 let gc_root = String::from_utf8_lossy(&req.gc_root);
                 debug_span!("AddPermRoot", path=?req.store_path, ?gc_root)
+            }
+            Request::PrepareSandbox(req) => {
+                debug_span!("PrepareSandbox", drv_path=?req.drv_path)
             }
             Request::SubmitOutput(req) => {
                 debug_span!("SubmitOutput", path=?req.path, output=?req.output)
@@ -404,6 +409,11 @@ pub struct AddPermRootRequest {
 pub struct SubmitOutputRequest {
     pub path: SingleDerivedPath,
     pub output: OutputName,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, NixDeserialize, NixSerialize)]
+pub struct PrepareSandboxRequest {
+    pub drv_path: Option<StorePath>,
 }
 
 /// Like [`AddToStoreRequest`] but without `refs`, which are instead discovered

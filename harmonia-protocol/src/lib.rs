@@ -42,8 +42,9 @@ pub use harmonia_store_path_info::NarHash;
 
 pub use version::{
     BUILDER_RPC_V0_VERSION, FEATURE_ADD_TO_STORE_SCANNING, FEATURE_BUILD_RESOURCE_USAGE,
-    FEATURE_DISABLE_SET_OPTIONS, FEATURE_REALISATION_WITH_PATH, FEATURE_SUBMIT_OUTPUT, Feature,
-    FeatureSet, ProtocolVersion, builder_rpc_v0_features, supported_features,
+    FEATURE_DISABLE_SET_OPTIONS, FEATURE_PREPARE_SANDBOX, FEATURE_REALISATION_WITH_PATH,
+    FEATURE_SUBMIT_OUTPUT, Feature, FeatureSet, ProtocolVersion, builder_rpc_v0_features,
+    supported_features,
 };
 
 // Re-exports required by derive macros (harmonia_protocol_derive generates code using crate::store_path, etc.)

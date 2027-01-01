@@ -42,8 +42,8 @@ use harmonia_protocol::types::{
 use harmonia_protocol::valid_path_info::{UnkeyedValidPathInfo, ValidPathInfo};
 use harmonia_protocol::version::{FeatureSet, supported_features};
 use harmonia_protocol::{
-    FEATURE_ADD_TO_STORE_SCANNING, FEATURE_DISABLE_SET_OPTIONS, FEATURE_REALISATION_WITH_PATH,
-    FEATURE_SUBMIT_OUTPUT, ProtocolVersion,
+    FEATURE_ADD_TO_STORE_SCANNING, FEATURE_DISABLE_SET_OPTIONS, FEATURE_PREPARE_SANDBOX,
+    FEATURE_REALISATION_WITH_PATH, FEATURE_SUBMIT_OUTPUT, ProtocolVersion,
 };
 
 // From harmonia-store-derivation
@@ -248,11 +248,12 @@ where
             let mut features = FeatureSet::new();
             if version.minor() >= 38 {
                 // These are not in `supported_features()` because the daemon
-                // only advertises them on recursive connections.
+                // doesn't advertise them or only on recursive connections.
                 let mut local = supported_features();
                 local.insert(FEATURE_DISABLE_SET_OPTIONS.to_owned());
                 local.insert(FEATURE_ADD_TO_STORE_SCANNING.to_owned());
                 local.insert(FEATURE_SUBMIT_OUTPUT.to_owned());
+                local.insert(FEATURE_PREPARE_SANDBOX.to_owned());
                 writer.write_value(&local).await.with_field("features")?;
                 writer.flush().await.with_field("features")?;
                 let daemon_features: FeatureSet =
@@ -1024,6 +1025,28 @@ where
         }
         .future_result()
         .fill_operation(Operation::SubmitOutput)
+    }
+
+    fn prepare_sandbox<'a>(
+        &'a mut self,
+        drv_path: Option<&'a StorePath>,
+    ) -> impl ResultLog<Output = DaemonResult<bool>> + Send + 'a {
+        async move {
+            if !self.has_feature(FEATURE_PREPARE_SANDBOX) {
+                return Err(DaemonErrorKind::Custom(format!(
+                    "the daemon does not support the '{FEATURE_PREPARE_SANDBOX}' protocol feature"
+                ))
+                .into());
+            }
+            self.writer.write_value(&Operation::PrepareSandbox).await?;
+            match drv_path {
+                Some(path) => self.writer.write_value(path).await?,
+                None => self.writer.write_value("").await?,
+            }
+            Ok(self.process_stderr())
+        }
+        .future_result()
+        .fill_operation(Operation::PrepareSandbox)
     }
 
     fn add_to_store_scanning<'a, 'r, S>(

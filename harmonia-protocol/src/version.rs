@@ -42,6 +42,13 @@ pub const FEATURE_ADD_TO_STORE_SCANNING: &str = "add-to-store-scanning";
 /// is not in [`supported_features`] and the client adds it at handshake instead.
 pub const FEATURE_SUBMIT_OUTPUT: &str = "submit-output";
 
+/// Enables the `PrepareSandbox` operation.
+///
+/// Standard Nix daemons don't know this feature. Harmonia's daemon doesn't
+/// implement this operation either. So [`supported_features`] doesn't include
+/// it and clients add it at handshake instead.
+pub const FEATURE_PREPARE_SANDBOX: &str = "prepare-sandbox";
+
 /// Tells the client not to send [`SetOptions`](crate::daemon_wire::types::Operation::SetOptions).
 ///
 /// Upstream daemons only advertise this on recursive connections.
